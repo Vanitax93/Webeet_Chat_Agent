@@ -1,0 +1,6 @@
+# Ignore everything by default
+/*
+
+# But don't ignore these directories and files
+!layered-chat-service/
+!.gitignore
