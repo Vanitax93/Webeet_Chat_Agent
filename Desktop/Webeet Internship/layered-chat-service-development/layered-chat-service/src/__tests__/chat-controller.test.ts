@@ -1,4 +1,5 @@
-import { createApp } from '../bootstrap/server';
+import { createApp } from '../bootstrap/create-app';
+import type { ChatAgentPort } from '../application/ports/chat-agent.port';
 
 // Simple test for chat controller endpoints
 // Testing for happy path and error handling
@@ -8,7 +9,15 @@ describe('Chat Controller - Happy Path Tests', () => {
 
     // Set up the app before each test
     beforeEach(async () => {
-        app = createApp();
+        const chatAgent: ChatAgentPort = {
+            async *streamMessages() {
+                yield { content: 'Test response' };
+            },
+            async getAllMessages() {
+                return [{ content: 'Test message' }];
+            }
+        };
+        app = createApp(chatAgent);
         await app.ready();
     });
 
@@ -50,4 +59,3 @@ describe('Chat Controller - Happy Path Tests', () => {
         expect(response.statusCode).toBe(200);
     });
 });
-

@@ -1,27 +1,23 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import type { UserInput } from '../../domain/entities/user-input';
-import type { AgentResponse } from '../../domain/entities/agent-response';
+import type { UserInput } from '../../domain/entities/user-input.entity';
+import type { AgentResponse } from '../../domain/entities/agent-response.entity';
+import type { ChatUseCases } from '../../bootstrap/create-app';
 
-type ChatHandlerType = {
-    streamMessages: (userInput: UserInput) => AsyncGenerator<AgentResponse>;
-    getAllMessages: (threadId: string) => Promise<Array<AgentResponse>>;
-};
-
-export const registerChatRoutes = (
+export function registerChatRoutes(
     fastify: FastifyInstance,
-    chatHandler: ChatHandlerType
-) => {
+    chatUseCases: ChatUseCases
+): void {
     fastify.post<{
         Body: {
             content: string;
-            config: object;
-            context: object;
+            config?: object;
+            context?: object;
         };
     }>('/chat/messages', async (request: FastifyRequest, reply: FastifyReply) => {
         const { content, config, context } = request.body as {
             content: string;
-            config: object;
-            context: object;
+            config?: object;
+            context?: object;
         };
 
         if (!content || typeof content !== 'string') {
@@ -46,7 +42,7 @@ export const registerChatRoutes = (
             });
 
             // Stream responses
-            for await (const chunk of chatHandler.streamMessages(userInput)) {
+            for await (const chunk of chatUseCases.streamMessages(userInput)) {
                 reply.raw.write(`data: ${JSON.stringify(chunk)}\n\n`);
             }
 
@@ -63,7 +59,6 @@ export const registerChatRoutes = (
         }
     });
 
-
     fastify.get<{
         Querystring: {
             threadId: string;
@@ -71,12 +66,16 @@ export const registerChatRoutes = (
     }>('/chat/history', async (request: FastifyRequest, reply: FastifyReply) => {
         const { threadId } = request.query as { threadId: string };
 
+        if (!threadId || typeof threadId !== 'string') {
+            return reply.status(400).send({
+                error: 'Bad Request',
+                message: 'threadId is required and must be a string'
+            });
+        }
 
         try {
-            const messages = await chatHandler.getAllMessages(threadId);
-
-            return reply.status(200).send(messages)
-                
+            const messages = await chatUseCases.getAllMessages(threadId);
+            return reply.status(200).send(messages);
         } catch (error) {
             request.log.error(error, 'Error fetching message history');
             return reply.status(500).send({
@@ -85,5 +84,4 @@ export const registerChatRoutes = (
             });
         }
     });
-
-};
+}
